@@ -3,6 +3,10 @@
 Every version of Vanity, newest first. The in-app updater shows these notes before you install.
 Format: one `## <version> (<date>)` heading per release, then one `- ` bullet per change.
 
+## 0.34.0 (2026-12-09)
+- Fixed: when Vanity opened signed out, the "Review games found in your folders" box could appear on top of the sign-in pop-up, and none of its buttons worked, so you couldn't get past it. Now only the sign-in pop-up shows until you're signed in, and the games it found are offered right after.
+- New: **updates are required.** When a newer Vanity is out, a pop-up covers everything, even the sign-in screen, until you update. On Windows it downloads by itself and then asks you to restart; on a Mac it takes you to the new download; on Android, tap Update now. Vanity also looks for updates sooner after opening.
+
 ## 0.33.0 (2026-11-27)
 - New: **Vanity for Mac.** A native app for Apple Silicon and Intel Macs (macOS 12 or newer), downloaded as **Vanity-0.33.0-universal.dmg**: open it and drag Vanity onto Applications. The first time, right-click it and choose Open (see INSTALL-MAC.md).
 - On a Mac, Vanity finds your **Steam** games, **Epic Games Launcher** games, **GOG** games and the games in your **Applications** folders, and Play starts them. Windows games show as "Windows only" instead of trying to start.

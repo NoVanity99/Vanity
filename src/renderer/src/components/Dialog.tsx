@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
@@ -18,7 +18,14 @@ interface Props {
   className?: string
 }
 
+/**
+ * Where dialogs are drawn. Normally the page itself; inside the sign-in pop-up, the pop-up, so a
+ * dialog it opens (cropping a profile picture) shows on top of it rather than behind it.
+ */
+export const DialogHost = createContext<HTMLElement | null>(null)
+
 export function Dialog({ size = 'md', title, description, onClose, children, footer, className }: Props): React.JSX.Element {
+  const host = useContext(DialogHost)
   const panel = useRef<HTMLDivElement>(null)
 
   // With a controller, start on the first control inside the dialog (unless something already has focus there).
@@ -77,7 +84,7 @@ export function Dialog({ size = 'md', title, description, onClose, children, foo
         {footer && <div className="flex items-center justify-end gap-3 border-t border-border p-4">{footer}</div>}
       </div>
     </div>,
-    document.body
+    host ?? document.body
   )
 }
 

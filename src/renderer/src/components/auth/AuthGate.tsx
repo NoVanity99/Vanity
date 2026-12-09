@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { DialogHost } from '@/components/Dialog'
 import { createPortal } from 'react-dom'
 import { CloudOff } from 'lucide-react'
 import { BannedCard } from './BannedCard'
@@ -46,8 +47,11 @@ function useOnline(): boolean {
 export function AuthGate({ account, gate }: { account: AccountState; gate: NonNullable<Gate> }): React.JSX.Element {
   const online = useOnline()
   const wide = gate.kind === 'onboarding'
+  const [root, setRoot] = useState<HTMLDivElement | null>(null)
   return createPortal(
-    <div className="fixed inset-0 z-[48] flex animate-[fade-in_200ms_ease-out] items-center justify-center bg-black/55 p-4 backdrop-blur-md max-md:items-stretch max-md:p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-md:pt-[calc(0.75rem+env(safe-area-inset-top))]" data-auth-gate={gate.kind}>
+    // Above every layer of the launcher (the launcher behind it can't be used, so nothing of it
+    // may cover this): only Vanity's short messages (toasts) are drawn higher.
+    <div ref={setRoot} className="fixed inset-0 z-[80] flex animate-[fade-in_200ms_ease-out] items-center justify-center bg-black/55 p-4 backdrop-blur-md max-md:items-stretch max-md:p-3 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-md:pt-[calc(0.75rem+env(safe-area-inset-top))]" data-auth-gate={gate.kind}>
       {/* The window can still be moved by its top edge. */}
       <div className="absolute inset-x-0 top-0 h-9 [-webkit-app-region:drag]" />
       <div
@@ -62,7 +66,10 @@ export function AuthGate({ account, gate }: { account: AccountState; gate: NonNu
       >
         <div className={cn('flex min-h-0 flex-1 flex-col p-7 max-md:p-5', !wide && 'overflow-y-auto [scrollbar-width:thin]')}>
           {gate.kind === 'onboarding' ? (
-            <Onboarding account={account} state={gate.state} />
+            // Dialogs it opens (cropping a picture) are drawn inside this pop-up, on top of it.
+            <DialogHost.Provider value={root}>
+              <Onboarding account={account} state={gate.state} />
+            </DialogHost.Provider>
           ) : (
             <div className="my-auto">
               <div className="mb-5 text-center">

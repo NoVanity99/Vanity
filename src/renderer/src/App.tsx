@@ -6,6 +6,7 @@ import { AmbientBackground } from './components/AmbientBackground'
 import { PanelLeftOpen } from 'lucide-react'
 import { saveSettings, useInterface, useSettings } from './state/settings'
 import { CandidateReview } from './components/CandidateReview'
+import { RequiredUpdate } from './components/RequiredUpdate'
 import { LauncherStatusBar } from './components/LauncherStatusBar'
 import { MusicPlayer } from './components/MusicPlayer'
 import { UpdateBanner, UpdateButton } from './components/UpdateButton'
@@ -126,6 +127,8 @@ function Shell(): React.JSX.Element {
   return (
     <>
     {gate && account && <AuthGate account={account} gate={gate} />}
+    {/* A newer Vanity was found: nothing can be used until it is installed (over the sign-in pop-up too). */}
+    <RequiredUpdate />
     {/* Nothing behind the pop-up can be clicked, tabbed to or reached with a controller. */}
     <div className="relative flex h-full" inert={gate ? true : undefined} data-gated={gate ? '' : undefined}>
       {settings?.ambientBackground !== false && <AmbientBackground />}
@@ -208,7 +211,8 @@ function Shell(): React.JSX.Element {
       <div className={cn('pointer-events-none fixed bottom-3 left-3 z-[44] max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))]', !ui.sidebarCollapsed && 'md:hidden')}>
         <VoiceBar floating />
       </div>
-      {candidates.length > 0 && (
+      {/* Games found in your folders are reviewed once someone is signed in: nothing but the sign-in pop-up shows before that. */}
+      {!gate && candidates.length > 0 && (
         <CandidateReview
           candidates={candidates}
           onDone={(added) => {

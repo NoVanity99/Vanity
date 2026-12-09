@@ -15,7 +15,8 @@ interface UpdateInfo {
   releaseNotes?: string | { version: string; note: string | null }[] | null
 }
 
-export const FIRST_CHECK_MS = 8_000
+// Soon after opening: an out-of-date copy has to update before it can be used (RequiredUpdate).
+export const FIRST_CHECK_MS = 2_000
 export const CHECK_EVERY_MS = 60 * 60_000
 
 /** Release notes (GitHub renders the release text as HTML) as a list of changes. */
