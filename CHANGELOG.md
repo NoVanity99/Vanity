@@ -3,6 +3,9 @@
 Every version of Vanity, newest first. The in-app updater shows these notes before you install.
 Format: one `## <version> (<date>)` heading per release, then one `- ` bullet per change.
 
+## 0.34.1 (2026-12-10)
+- Fixed: on a Mac, updating took you to the GitHub download page. **The Mac app now updates itself**, like on Windows: it downloads the new version from GitHub in the background, checks it, and **Restart to update** installs it and opens it. (Copies from 0.33.0 and 0.34.0 need this one download by hand; after that it's automatic.) Vanity has to be in Applications to update itself.
+
 ## 0.34.0 (2026-12-09)
 - Fixed: when Vanity opened signed out, the "Review games found in your folders" box could appear on top of the sign-in pop-up, and none of its buttons worked, so you couldn't get past it. Now only the sign-in pop-up shows until you're signed in, and the games it found are offered right after.
 - New: **updates are required.** When a newer Vanity is out, a pop-up covers everything, even the sign-in screen, until you update. On Windows it downloads by itself and then asks you to restart; on a Mac it takes you to the new download; on Android, tap Update now. Vanity also looks for updates sooner after opening.

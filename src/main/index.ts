@@ -1,4 +1,4 @@
-import { basename, join } from 'node:path'
+import { basename, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { setupOverlay } from './overlay/setup'
 import { setMacMenu } from './mac/menu'
@@ -24,6 +24,7 @@ import { LiveService } from './live/service'
 import { DetailsService } from './details/service'
 import { UpdateService } from './update/service'
 import { ReleaseUpdater, type Updater } from './update/release'
+import { MacSelfUpdater } from './update/macUpdater'
 import { autoUpdater } from 'electron-updater'
 import { DiscordPresence } from './discord/presence'
 import { BreakReminders } from './launcher/breaks'
@@ -45,7 +46,7 @@ import { DownloadManager, freeSpaceOn } from './downloads/manager'
 import { StoreAccountsService } from './downloads/accounts'
 import { createGogVault, epicLoginWindow, gogLoginWindow, killTree, legendaryBinary, runToEnd } from './downloads/desktop'
 import { setLegendaryInstalled } from './scanners/epic'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { appendFile, mkdir, stat, rename } from 'node:fs/promises'
 import { homedir } from 'node:os' 
 import { createKv } from './db/kv'
@@ -544,14 +545,29 @@ app.whenReady().then(() => {
   // Installed with the Windows installer: updates come from GitHub Releases (electron-updater).
   // Running from source: the source updater (Vercel server, git or GitHub).
   update = app.isPackaged
-    ? new ReleaseUpdater({
-        updater: autoUpdater,
-        currentVersion: app.getVersion(),
-        onUpdate: (s) => broadcast(IPC.updateChanged, s),
-        log: (m) => console.warn(m),
-        // A Mac build without a Developer ID signature can't update itself: it points to the new .dmg.
-        manual: IS_MAC && import.meta.env.MAIN_VITE_MAC_SIGNED !== '1' ? { url: 'https://github.com/NoVanity99/Vanity/releases/latest', open: (url) => shell.openExternal(url) } : undefined
-      })
+    ? IS_MAC && import.meta.env.MAIN_VITE_MAC_SIGNED !== '1'
+      ? // The Mac app without an Apple Developer ID: macOS's updater won't install into it, so it
+        // updates itself from GitHub Releases (see update/macUpdater.ts).
+        new MacSelfUpdater({
+          currentVersion: app.getVersion(),
+          onUpdate: (s) => broadcast(IPC.updateChanged, s),
+          fetchFn: (url, init) => net.fetch(url, init),
+          bundlePath: resolve(app.getPath('exe'), '..', '..', '..'),
+          downloadDir: join(cacheDir(), 'updates'),
+          run: (file, args) =>
+            new Promise((ok, fail) => execFile(file, args, { timeout: 5 * 60_000 }, (err, _out, stderr) => (err ? fail(new Error(String(stderr || err.message).trim().split('\n').pop())) : ok()))),
+          startSwap: (script, args) => spawn('/bin/bash', [script, ...args], { detached: true, stdio: 'ignore' }).unref(),
+          quit: () => app.quit(),
+          openPage: (url) => shell.openExternal(url),
+          feed: process.env.VANITY_UPDATE_FEED || undefined,
+          log: (m) => console.warn(m)
+        })
+      : new ReleaseUpdater({
+          updater: autoUpdater,
+          currentVersion: app.getVersion(),
+          onUpdate: (s) => broadcast(IPC.updateChanged, s),
+          log: (m) => console.warn(m)
+        })
     : new UpdateService({
     root: app.getAppPath(),
     fetchFn,

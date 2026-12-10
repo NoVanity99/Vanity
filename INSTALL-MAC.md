@@ -51,10 +51,15 @@ To remove Vanity completely, drag it from Applications to the Bin and delete tho
 
 ## Updates
 
-Without an Apple Developer ID, macOS doesn't let an app replace itself, so Vanity tells you when a new
-version is out and its **Download** button opens the release page. Open the new .dmg and drag Vanity
-onto Applications again, choosing **Replace**. Your library and settings are kept. (A Developer ID
-signed build updates itself, like on Windows. See RELEASING.md.)
+Vanity updates itself, like on Windows. Shortly after it opens it checks GitHub for a newer version,
+downloads it in the background and checks it isn't damaged. Then **Restart to update** installs it and
+opens the new version. Your library and settings are kept.
+
+This needs Vanity to be in **Applications** (or another folder your account can change). If you open
+it straight from the disk image or the Downloads folder, it can't replace itself there and offers the
+download page instead: drag it into Applications and open it from there.
+
+(Versions 0.33.0 to 0.34.0 couldn't update themselves yet: download 0.34.1 or newer once by hand.)
 
 ## What's different from Windows
 

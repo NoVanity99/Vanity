@@ -126,13 +126,16 @@ changing either.
 ### Mac signing
 
 Without an Apple Developer account the app is **ad-hoc signed**, which every Mac (Apple Silicon
-included) accepts after the one-time "Open anyway" in INSTALL-MAC.md. Such a copy can't update
-itself: macOS's updater only installs into an app signed with a Developer ID, so Vanity shows the new
-version with a **Download** button that opens the release instead.
+included) accepts after the one-time "Open anyway" in INSTALL-MAC.md. macOS's own updater (used by
+electron-updater) refuses to install into an app that isn't Developer ID signed, so the Mac app
+updates itself instead (`src/main/update/macUpdater.ts`): it reads `latest-mac.yml` from the newest
+release, downloads that version's `.zip`, checks its SHA-512, unpacks it next to the running app and,
+once Vanity has quit, swaps the two and opens the new one. The `mac` job tests exactly that on every
+release (`scripts/mac-update-test.mjs`).
 
 With an Apple Developer account ($99 a year), add these repository secrets and the next release is
-signed with your Developer ID, notarized by Apple (no warning when opening it) and updates itself like
-on Windows:
+signed with your Developer ID and notarized by Apple (no warning when opening it). Such a build uses
+electron-updater, as on Windows:
 
 | Secret | What it is |
 | --- | --- |

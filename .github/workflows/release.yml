@@ -152,6 +152,11 @@ jobs:
           npm install --no-save playwright-core@1.63.0
           node scripts/mac-smoke.mjs dist/mac-universal/Vanity.app mac-smoke
 
+      # The app updates itself (download from a GitHub-like feed, checksum, swap, restart),
+      # without Apple's updater, which won't install into an ad-hoc signed app.
+      - name: Update the app the way a release does
+        run: node scripts/mac-update-test.mjs dist/mac-universal/Vanity.app
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
