@@ -48,6 +48,12 @@ jobs:
       - name: Build the APK
         run: npm run build:android
 
+      # The app's screens must actually start: a blank screen can't be released.
+      - name: Check the app starts
+        run: |
+          npm install --no-save playwright-core@1.63.0
+          node scripts/android-boot-check.mjs dist-mobile
+
       - name: Name the APK
         run: |
           VERSION=$(node -p "require('./package.json').version")

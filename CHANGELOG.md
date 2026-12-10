@@ -3,6 +3,9 @@
 Every version of Vanity, newest first. The in-app updater shows these notes before you install.
 Format: one `## <version> (<date>)` heading per release, then one `- ` bullet per change.
 
+## 0.34.2 (2026-12-10)
+- Fixed: **Vanity on Android showed only a blank screen** (since 0.33.0). The Mac version added a check of which computer Vanity runs on, and on Android it ran a moment too early, before Vanity was ready, which stopped everything from showing. Each release now also checks that the Android app really starts before it is published.
+
 ## 0.34.1 (2026-12-10)
 - Fixed: on a Mac, updating took you to the GitHub download page. **The Mac app now updates itself**, like on Windows: it downloads the new version from GitHub in the background, checks it, and **Restart to update** installs it and opens it. (Copies from 0.33.0 and 0.34.0 need this one download by hand; after that it's automatic.) Vanity has to be in Applications to update itself.
 

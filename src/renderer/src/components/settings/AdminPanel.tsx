@@ -32,7 +32,6 @@ type View = { user: PublicUser & { bio: string }; standing: AccountStanding; coi
 type Report = { commentId: number; gameKey: string; text: string; at: number | null; user: PublicUser; reports: number; reasons: string[] }
 type LogRow = { id: number; action: string; detail: string; admin: string | null; target: string | null; targetId: string | null; at: number | null }
 
-const api = window.vanity?.account
 const get = <T,>(path: string): Promise<T> => call<T>('GET', path)
 async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const r = await window.vanity.account.request<T>(method, path, body).catch(() => null)
@@ -40,7 +39,6 @@ async function call<T>(method: 'GET' | 'POST' | 'DELETE', path: string, body?: u
   if (r.error !== undefined) throw new Error(r.error)
   return r.data
 }
-void api
 const n = (v: number): string => v.toLocaleString()
 const when = (at: number | null): string => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'never')
 const field = 'h-10 rounded-xl border border-border bg-surface-2 px-3 text-sm outline-none transition focus:border-accent'

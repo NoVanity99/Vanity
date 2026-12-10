@@ -1,9 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { App } from './App'
-
-// Lets the stylesheet adjust for the computer it runs on (the Mac app's traffic lights, for one).
-document.documentElement.dataset.os = window.vanity.os
 import { OverlayApp } from './overlay/OverlayApp'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/outfit'
@@ -53,6 +50,9 @@ applySavedFont()
 const overlay = new URLSearchParams(location.search).get('overlay')
 if (overlay) document.documentElement.classList.add('overlay-window')
 
-void ready.then(() =>
+void ready.then(() => {
+  // Lets the stylesheet adjust for the computer it runs on (the Mac app's traffic lights, for one).
+  // Only now: on Android, window.vanity doesn't exist until `ready`.
+  document.documentElement.dataset.os = window.vanity.os
   createRoot(document.getElementById('root')!).render(<StrictMode>{overlay === 'voice' || overlay === 'notes' ? <OverlayApp kind={overlay} /> : <App />}</StrictMode>)
-)
+})
