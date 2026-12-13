@@ -18,6 +18,8 @@ const api: VanityApi = {
     return () => ipcRenderer.removeListener(IPC.appNotificationClick, listener)
   },
   allowNotifications: async () => true,
+  // Android Auto and phone calls are Android only.
+  car: { supported: false, ring: async () => false, active: async () => {}, end: async () => {}, onAction: () => () => {}, keepAlive: async () => false },
   overlay: {
     // Shown over games in borderless or windowed mode on Windows. On a Mac, full-screen games
     // live in their own Space, where a window can't follow.

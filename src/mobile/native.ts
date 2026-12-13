@@ -43,6 +43,19 @@ export interface VanityNative {
   addListener?(event: 'notificationClick', cb: (data: { action: string }) => void): Promise<{ remove(): Promise<void> }> | { remove(): Promise<void> }
   /** A notification; tapping it reports "notificationClick" with `action`. `shown` is false without permission. */
   notify?(opts: { title: string; body: string; action: string }): Promise<{ shown: boolean }>
+  addListener?(event: 'messageAction', cb: (data: { type: 'reply' | 'read'; conversation: string; text?: string }) => void): Promise<{ remove(): Promise<void> }> | { remove(): Promise<void> }
+  addListener?(event: 'callAction', cb: (data: { type: 'answer' | 'decline' | 'hangup' | 'mute'; roomId: string; muted?: boolean }) => void): Promise<{ remove(): Promise<void> }> | { remove(): Promise<void> }
+  /** A chat message as a conversation notification, with Reply and Mark as read (Android Auto reads these). */
+  messageNotify?(opts: { conversation: string; title: string; group: boolean; sender: string; senderKey: string; text: string; at: number; avatar?: string | null }): Promise<{ shown: boolean }>
+  /** After a reply from the notification: shows it (text), or stops waiting (no text: it failed). */
+  messageReplied?(opts: { conversation: string; text?: string }): Promise<void>
+  messageClear?(opts: { conversation: string }): Promise<void>
+  /** Hands a ringing call to Android's phone system. `native` is false when it fell back to a notification. */
+  callRing?(opts: { roomId: string; name: string }): Promise<{ native: boolean }>
+  callActive?(opts: { roomId: string; name: string }): Promise<void>
+  callEnd?(opts: { roomId: string; missed: boolean }): Promise<void>
+  /** Keep Vanity running in the background (a small ongoing notification): set, and read back. */
+  keepAlive?(opts: { on?: boolean }): Promise<{ on: boolean }>
   /** Asks for permission to show notifications (Android 13+). */
   requestNotifications?(): Promise<{ granted: boolean }>
   /**

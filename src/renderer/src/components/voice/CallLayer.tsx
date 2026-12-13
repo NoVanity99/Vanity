@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import { MonitorUp, Phone, PhoneOff, Users, X } from 'lucide-react'
-import { dmChat, type VoiceUser } from '@shared/voiceProtocol'
+import { dmChat, type IncomingCall, type VoiceUser } from '@shared/voiceProtocol'
+import type { VoiceSnapshot } from '@/voice/client'
 import type { ProfileStyle } from '@shared/profileStyle'
 import { Avatar } from '@/components/Avatar'
 import { Button, Dialog } from '@/components/Dialog'
@@ -12,6 +13,19 @@ import { startRinging } from '@/lib/chime'
 import { dismissCall, usePulse } from '@/state/pulse'
 import { useToast } from '@/state/toasts'
 import { onStreamStart, useVoice, voice } from '@/state/voice'
+
+/** Who is calling, as the phone and the car show it. */
+export function callerName(call: IncomingCall): string {
+  return call.group ? `${call.from.username} (${call.group.name})` : call.from.username
+}
+
+/** The call you're in: who else is in it (or who you're calling). */
+export function roomName(s: Pick<VoiceSnapshot, 'members' | 'room'>): string {
+  const others = s.members.filter((m) => !m.you).map((m) => m.user.username)
+  const names = others.length ? others : (s.room?.ringing ?? []).map((u) => u.username)
+  if (!names.length) return 'Vanity voice'
+  return names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
+}
 
 const styleOf = (u: VoiceUser): Partial<ProfileStyle> | undefined => (u.style && typeof u.style === 'object' ? (u.style as Partial<ProfileStyle>) : undefined)
 
@@ -29,9 +43,40 @@ export function CallLayer(): React.JSX.Element | null {
   const [streams, setStreams] = useState<{ key: number; id: string; user: VoiceUser; leaving?: boolean }[]>([])
   const nextKey = useRef(1)
 
-  // Ring while a call is waiting.
+  // The calls you answered or declined here (so a call that stops ringing isn't "missed").
+  const handled = useRef(new Set<string>())
+  const callsRef = useRef(calls)
+  callsRef.current = calls
+
+  // Ring while a call is waiting. On Android the phone rings it, like a phone call (and in the
+  // car, on its call screen); Vanity plays its own ring only when the phone can't.
   const ringing = call ? `${call.roomId}:${call.at}` : null
-  useEffect(() => (ringing ? startRinging() : undefined), [ringing])
+  useEffect(() => {
+    if (!call) return
+    const car = window.vanity.car
+    if (!car.supported) return startRinging()
+    const roomId = call.roomId
+    let stop: (() => void) | undefined
+    let over = false
+    void car.ring({ roomId, name: callerName(call) }).then((rung) => {
+      if (!rung && !over) stop = startRinging()
+    })
+    return () => {
+      over = true
+      stop?.()
+      if (!handled.current.has(roomId)) void car.end(roomId, true)
+    }
+  }, [ringing])
+
+  // Android: the call you're in shows as a call on the phone and in the car (hang up, mute there).
+  const roomId = v.room?.id ?? null
+  useEffect(() => {
+    const car = window.vanity.car
+    if (!car.supported || !roomId) return
+    const answered = callsRef.current.find((c) => c.roomId === roomId)
+    void car.active({ roomId, name: answered ? callerName(answered) : roomName(voice.snapshot) })
+    return () => void car.end(roomId)
+  }, [roomId])
 
   useEffect(
     () =>
@@ -44,17 +89,41 @@ export function CallLayer(): React.JSX.Element | null {
     []
   )
 
-  const answer = async (): Promise<void> => {
-    if (!call) return
-    dismissCall(call)
+  const answerRoom = async (id: string): Promise<void> => {
+    handled.current.add(id)
+    const c = callsRef.current.find((x) => x.roomId === id)
+    if (c) dismissCall(c)
     navigate('/voice')
-    await voice.join(call.roomId).catch((err: unknown) => toast(err instanceof Error ? err.message : "Couldn't join the call.", 'error'))
+    await voice.join(id).catch((err: unknown) => toast(err instanceof Error ? err.message : "Couldn't join the call.", 'error'))
+  }
+  const declineRoom = (id: string): void => {
+    handled.current.add(id)
+    const c = callsRef.current.find((x) => x.roomId === id)
+    if (c) dismissCall(c)
+    void window.vanity.car.end(id)
+    void window.vanity.account.request('POST', `/voice/rings/${id}/decline`).catch(() => {})
+  }
+  const answer = async (): Promise<void> => {
+    if (call) await answerRoom(call.roomId)
   }
   const decline = (): void => {
-    if (!call) return
-    dismissCall(call)
-    void window.vanity.account.request('POST', `/voice/rings/${call.roomId}/decline`).catch(() => {})
+    if (call) declineRoom(call.roomId)
   }
+
+  // Answer, decline, hang up and mute pressed on the phone's call screen or in the car.
+  const actions = useRef({ answerRoom, declineRoom })
+  actions.current = { answerRoom, declineRoom }
+  useEffect(
+    () =>
+      window.vanity.car.onAction((a) => {
+        if (a.type === 'answer') void actions.current.answerRoom(a.roomId)
+        else if (a.type === 'decline') actions.current.declineRoom(a.roomId)
+        else if (a.type === 'hangup') {
+          if (voice.snapshot.room?.id === a.roomId) voice.leave()
+        } else if (a.type === 'mute' && typeof a.muted === 'boolean' && voice.snapshot.muted !== a.muted) voice.toggleMute()
+      }),
+    []
+  )
 
   return createPortal(
     <>

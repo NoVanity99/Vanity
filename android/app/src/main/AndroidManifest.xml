@@ -46,6 +46,36 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- Android Auto: message notifications (Reply, Mark as read) show on the car screen. -->
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
+
+        <!-- Reply and Mark as read, from a message notification (phone or car). -->
+        <receiver android:name=".MessageActionReceiver" android:exported="false" />
+        <!-- Decline, from the ringing notification. -->
+        <receiver android:name=".CallActionReceiver" android:exported="false" />
+
+        <!-- Vanity calls as real calls: they ring like phone calls and show on the car's call screen. -->
+        <service
+            android:name=".VanityConnectionService"
+            android:permission="android.permission.BIND_TELECOM_CONNECTION_SERVICE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.telecom.ConnectionService" />
+            </intent-filter>
+        </service>
+
+        <!-- Keeps Vanity running in the background ("Keep Vanity running", and during calls). -->
+        <service
+            android:name=".VanityService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse|microphone|phoneCall">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps a chat and voice app connected so messages and calls reach the phone and Android Auto" />
+        </service>
     </application>
 
     <!-- Permissions -->
@@ -68,4 +98,12 @@
     <!-- The music player: songs stored on the phone. -->
     <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <!-- Android Auto and calls: Vanity calls ring like phone calls and show on the car screen. -->
+    <uses-permission android:name="android.permission.MANAGE_OWN_CALLS" />
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <!-- Keeps Vanity running in the background so messages and calls arrive, and voice keeps going. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_PHONE_CALL" />
 </manifest>

@@ -27,6 +27,7 @@ You can also download the app itself: **[Vanity.apk](https://github.com/NoVanity
 - **Playtime:** for exact times, switch on **Usage access** for Vanity (Settings → Playtime tracking takes you there). Without it, Vanity counts from when you tap Play until you come back.
 - **Music:** the player plays the songs stored on the phone, after you allow access to music.
 - **Updates:** Vanity checks for a newer version every time it opens, even if the APK you installed was an old one. When there is one, the update window opens: tap **Update now**, Vanity downloads it and Android asks you to install it (allow "Install unknown apps" for Vanity the first time). Your library is kept.
+- **Android Auto:** Vanity's messages and calls show on your car's screen (read aloud, voice replies, answer and hang up). It needs one setting in Android Auto: see **[ANDROID-AUTO.md](ANDROID-AUTO.md)**.
 - **Not on Android:** the Steam store tab, Discord status, Big Picture, break reminders, and .exe or web games.
 
 ## Getting started (from source)

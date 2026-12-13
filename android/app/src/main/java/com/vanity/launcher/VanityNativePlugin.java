@@ -737,14 +737,113 @@ public class VanityNativePlugin extends Plugin {
     @Override
     public void load() {
         super.load();
+        VanityEvents.attach(this);
+        // "Keep Vanity running" was on: start it again now that Vanity is open.
+        if (prefs().getBoolean("keepAlive", false)) VanityService.setKeepAlive(getContext(), true);
         // Opened by tapping a notification while Vanity wasn't running.
         reportNotificationTap(getActivity().getIntent());
+        reportCallAnswer(getActivity().getIntent());
+    }
+
+    @Override
+    protected void handleOnDestroy() {
+        VanityEvents.attach(null);
+        super.handleOnDestroy();
     }
 
     @Override
     protected void handleOnNewIntent(Intent intent) {
         super.handleOnNewIntent(intent);
         reportNotificationTap(intent);
+        reportCallAnswer(intent);
+    }
+
+    /** For VanityEvents: an event the page may not be listening for yet is kept until it is. */
+    void emit(String event, JSObject data) {
+        notifyListeners(event, data, true);
+    }
+
+    private SharedPreferences prefs() {
+        return getContext().getSharedPreferences("vanity-native", Context.MODE_PRIVATE);
+    }
+
+    // ---- Android Auto: messages ----
+
+    /** A message as a conversation notification (Reply and Mark as read, read aloud in the car). */
+    @PluginMethod
+    public void messageNotify(PluginCall call) {
+        JSObject r = new JSObject();
+        String conversation = call.getString("conversation", "");
+        if (!canNotify() || conversation.isEmpty()) {
+            r.put("shown", false);
+            call.resolve(r);
+            return;
+        }
+        Long at = call.getLong("at");
+        boolean shown = Conversations.post(getContext(), conversation, call.getString("title", "Vanity"), Boolean.TRUE.equals(call.getBoolean("group", false)),
+            call.getString("sender", "Friend"), call.getString("senderKey", conversation), call.getString("text", ""), at == null ? System.currentTimeMillis() : at, call.getString("avatar"));
+        r.put("shown", shown);
+        call.resolve(r);
+    }
+
+    /** Your reply was sent (text) or couldn't be (no text): the notification stops waiting. */
+    @PluginMethod
+    public void messageReplied(PluginCall call) {
+        Conversations.replied(getContext(), call.getString("conversation", ""), call.getString("text"));
+        call.resolve();
+    }
+
+    /** The chat was read in Vanity: its notification goes. */
+    @PluginMethod
+    public void messageClear(PluginCall call) {
+        Conversations.clear(getContext(), call.getString("conversation", ""));
+        call.resolve();
+    }
+
+    // ---- Android Auto: calls ----
+
+    @PluginMethod
+    public void callRing(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("native", VanityCalls.ring(getContext(), call.getString("roomId", ""), call.getString("name", "Vanity call")));
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void callActive(PluginCall call) {
+        VanityCalls.active(getContext(), call.getString("roomId", ""), call.getString("name", "Vanity call"));
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void callEnd(PluginCall call) {
+        VanityCalls.end(getContext(), call.getString("roomId", ""), Boolean.TRUE.equals(call.getBoolean("missed", false)));
+        call.resolve();
+    }
+
+    /** "Keep Vanity running": remembered, and started again each time Vanity opens. */
+    @PluginMethod
+    public void keepAlive(PluginCall call) {
+        Boolean on = call.getBoolean("on");
+        if (on != null) {
+            prefs().edit().putBoolean("keepAlive", on).apply();
+            VanityService.setKeepAlive(getContext(), on);
+        }
+        JSObject r = new JSObject();
+        r.put("on", prefs().getBoolean("keepAlive", false));
+        call.resolve(r);
+    }
+
+    /** Answer, tapped on the ringing notification: Vanity opens and joins. */
+    private void reportCallAnswer(Intent intent) {
+        if (intent == null) return;
+        String roomId = intent.getStringExtra(VanityCalls.EXTRA_ANSWER);
+        if (roomId == null || roomId.isEmpty()) return;
+        intent.removeExtra(VanityCalls.EXTRA_ANSWER);
+        VanityCalls.cancelRing(getContext(), roomId);
+        VanityConnection c = Build.VERSION.SDK_INT >= 26 ? VanityCalls.get(roomId) : null;
+        if (c != null) c.onAnswer();
+        else VanityCalls.emit("answer", roomId, null);
     }
 
     private void reportNotificationTap(Intent intent) {

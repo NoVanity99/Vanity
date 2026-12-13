@@ -50,8 +50,8 @@ export function FriendNotifications(): React.JSX.Element | null {
       const inFront = document.hasFocus() && document.visibilityState === 'visible'
       const system = (): void => {
         if (ui.systemNotifications === 'always' || (ui.systemNotifications === 'background' && !inFront)) {
-          const { title, body, action } = systemNotification(note)
-          void window.vanity.notify(title, body, action).catch(() => {})
+          const { title, body, action, message } = systemNotification(note)
+          void window.vanity.notify(title, body, action, message).catch(() => {})
         }
       }
       // While a game started from Vanity is running, it shows over the game instead (when the

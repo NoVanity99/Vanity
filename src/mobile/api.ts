@@ -1,4 +1,5 @@
 import { librarySignature, newlyPlayable } from '@shared/librarySignature'
+import { handleMessageAction } from './carMessages'
 import { DEFAULT_PROFILE_STYLE, type ProfileStyle } from '@shared/profileStyle'
 import { chatApi } from '../main/account/chatApi'
 import type { Result, VanityApi } from '@shared/ipc'
@@ -274,12 +275,39 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
   const chats = chatApi(account)
   const discordOff: DiscordStatus = { state: 'off', user: null, error: null }
 
+  // A reply typed on a message notification, or spoken in the car: send it, then show it there.
+  native.addListener?.('messageAction', (d) =>
+    void handleMessageAction(d, {
+      send: (kind, id, body) => account.guard<unknown>((c) => (kind === 'chat' ? c.sendMessage(id, body) : c.sendGroupMessage(id, body))),
+      markRead: (kind, id) => account.guard<unknown>((c) => (kind === 'chat' ? c.messages(id, { limit: 1 }) : c.groupMessages(id, {}))),
+      replied: async (conversation, body) => native.messageReplied?.({ conversation, ...(body ? { text: body } : {}) })
+    })
+  )
+
   return {
     platform: 'android',
     onNavigate: () => () => {},
     os: 'android',
-    notify: async (title, body, action) => {
+    notify: async (title, body, action, message) => {
+      // A chat message becomes a conversation you can answer (on the phone or in the car).
+      if (message && native.messageNotify && /^(chat|group):/.test(message.conversation)) {
+        const shown = await native
+          .messageNotify({ conversation: text(message.conversation, 120), title: text(message.title, 120), group: !!message.group, sender: text(message.sender, 80), senderKey: text(message.senderKey, 80), text: text(message.text, 1000), at: Date.now(), avatar: typeof message.avatar === 'string' ? message.avatar : null })
+          .then((r) => r.shown, () => false)
+        if (shown) return
+      }
       await native.notify?.({ title: text(title, 120), body: text(body, 300), action: typeof action === 'string' ? text(action, 120) : '' }).catch(() => {})
+    },
+    car: {
+      supported: !!native.callRing,
+      ring: async (c) => (await native.callRing?.({ roomId: text(c.roomId, 120), name: text(c.name, 120) }).catch(() => null))?.native ?? false,
+      active: async (c) => void (await native.callActive?.({ roomId: text(c.roomId, 120), name: text(c.name, 120) }).catch(() => {})),
+      end: async (roomId, missed) => void (await native.callEnd?.({ roomId: text(roomId, 120), missed: !!missed }).catch(() => {})),
+      onAction: (callback) => {
+        const handle = native.addListener?.('callAction', (d) => callback(d))
+        return () => void Promise.resolve(handle).then((h) => h?.remove())
+      },
+      keepAlive: async (on) => (await native.keepAlive?.(typeof on === 'boolean' ? { on } : {}).catch(() => null))?.on ?? false
     },
     onNotificationClick: (callback) => {
       const handle = native.addListener?.('notificationClick', (d: { action: string }) => callback(d.action))

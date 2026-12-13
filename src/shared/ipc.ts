@@ -90,6 +90,27 @@ export interface InstalledApp {
   icon: string | null
 }
 
+/** A chat message as a phone notification: a conversation you can reply to (also in Android Auto). */
+export interface MessageNotice {
+  /** "chat:<friend id>" or "group:<group id>". */
+  conversation: string
+  /** The friend's name, or the group's. */
+  title: string
+  group: boolean
+  sender: string
+  /** Who sent it (their account id). */
+  senderKey: string
+  text: string
+  /** Their picture (a data: address), if they have one. */
+  avatar?: string | null
+}
+
+export interface CarCallAction {
+  type: 'answer' | 'decline' | 'hangup' | 'mute'
+  roomId: string
+  muted?: boolean
+}
+
 export interface VanityApi {
   /** Which version of Vanity this is: the Windows desktop app or the Android app. */
   platform: 'desktop' | 'android'
@@ -102,8 +123,25 @@ export interface VanityApi {
    * A Windows or Android notification. `action` says what clicking it opens ("chat:<friend id>",
    * "group:<group id>", "friend:<id>", "voice"), reported to onNotificationClick.
    */
-  notify(title: string, body: string, action?: string): Promise<void>
+  notify(title: string, body: string, action?: string, message?: MessageNotice): Promise<void>
   onNotificationClick(callback: (action: string) => void): () => void
+  /**
+   * Android: Vanity calls as real phone calls (they ring like one and show on the car's call screen
+   * in Android Auto), and keeping Vanity running in the background. Not on Windows or Mac.
+   */
+  car: {
+    supported: boolean
+    /** A call is ringing for you. True when the phone rings it itself (Vanity then stays quiet). */
+    ring(call: { roomId: string; name: string }): Promise<boolean>
+    /** You're in this call now (answered, started or joined). */
+    active(call: { roomId: string; name: string }): Promise<void>
+    /** It ended, or stopped ringing (`missed`: nobody answered). */
+    end(roomId: string, missed?: boolean): Promise<void>
+    /** Answer, decline, hang up or mute, pressed on the phone's call screen or in the car. */
+    onAction(callback: (action: CarCallAction) => void): () => void
+    /** "Keep Vanity running in the background": sets it (when given) and says whether it's on. */
+    keepAlive(on?: boolean): Promise<boolean>
+  }
   /** Asks to show notifications (phones, Android 13+). True when allowed. */
   allowNotifications(): Promise<boolean>
   /** The overlay over a running game (src/shared/overlay.ts). */

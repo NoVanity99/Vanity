@@ -3,6 +3,12 @@
 Every version of Vanity, newest first. The in-app updater shows these notes before you install.
 Format: one `## <version> (<date>)` heading per release, then one `- ` bullet per change.
 
+## 0.36.0 (2026-12-13)
+- New: **Vanity in Android Auto.** With your phone connected to your car, messages from friends and group chats show on the car's screen like texts: the car reads them aloud and you reply by voice, or mark them as read. Vanity calls ring like phone calls, with **Answer** and **Decline** on the car screen, and **hang up** and **mute** during the call. Android Auto shows Vanity only after a one-time setting (it isn't from the Play Store): see Settings → Playing → Android Auto, or ANDROID-AUTO.md.
+- New on Android: message notifications have a **Reply** box, and you can mark a chat as read from the notification. A friend's call now rings like a phone call, also on the lock screen.
+- New on Android: **Keep Vanity running in the background** (Settings → Playing → Android Auto), so messages and calls keep arriving when Vanity isn't open. Your voice also keeps going during a call with the screen off.
+- Windows and Mac: nothing changes.
+
 ## 0.35.0 (2026-12-13)
 - Better: **games you install or uninstall show up by themselves.** Vanity now keeps an eye on the Steam, Epic Games Launcher and your own game folders (and Applications on a Mac): a few seconds after a game finishes downloading it appears in your library, and a game you uninstall is marked "Not found", without pressing Scan. Vanity also looks again every few minutes and whenever you come back to its window, for GOG, EA and Ubisoft. On Android, the library updates when you come back to Vanity after installing or removing a game. Nothing runs in the background while you're playing.
 - Fixed: Steam games that were waiting for or downloading an update could disappear from the library, because Steam briefly says they aren't "fully installed". They now stay.

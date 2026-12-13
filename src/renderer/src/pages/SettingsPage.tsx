@@ -13,6 +13,7 @@ import { Button } from '@/components/Dialog'
 import { CustomizeSettings } from '@/components/settings/CustomizeSettings'
 import { VoiceSettingsPanel } from '@/components/settings/VoiceSettingsPanel'
 import { Section, Toggle } from '@/components/settings/controls'
+import { AndroidAutoSettings } from '@/components/settings/AndroidAutoSettings'
 import { ScanProgressPanel } from '@/components/ScanProgressPanel'
 import { cn } from '@/lib/cn'
 import { useLibrary } from '@/state/library'
@@ -515,6 +516,8 @@ export function SettingsPage(): React.JSX.Element {
             <Toggle label="Controller navigation" checked={settings.controllerEnabled !== false} onChange={(v) => save({ controllerEnabled: v })} />
           </div>
         </Section>
+
+        {android && window.vanity.car.supported && <AndroidAutoSettings />}
 
         {!android && (
           <Section title="Wellbeing" description={`While a game is running, Vanity can nudge you to take a break with a ${systemName()} notification.`}>
