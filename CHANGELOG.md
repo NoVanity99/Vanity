@@ -3,6 +3,13 @@
 Every version of Vanity, newest first. The in-app updater shows these notes before you install.
 Format: one `## <version> (<date>)` heading per release, then one `- ` bullet per change.
 
+## 0.35.0 (2026-12-13)
+- Better: **games you install or uninstall show up by themselves.** Vanity now keeps an eye on the Steam, Epic Games Launcher and your own game folders (and Applications on a Mac): a few seconds after a game finishes downloading it appears in your library, and a game you uninstall is marked "Not found", without pressing Scan. Vanity also looks again every few minutes and whenever you come back to its window, for GOG, EA and Ubisoft. On Android, the library updates when you come back to Vanity after installing or removing a game. Nothing runs in the background while you're playing.
+- Fixed: Steam games that were waiting for or downloading an update could disappear from the library, because Steam briefly says they aren't "fully installed". They now stay.
+- New: a **"ready to play" message** when Vanity notices a newly installed game, and a **New** tag on games installed in the last few days that you haven't played yet.
+- Fixed: the **Installed** filter showed games that had been uninstalled ("Not found"). They now count as Not installed.
+- Faster: Vanity opens its library sooner, going back to the library is about ten times faster, and it uses less memory. Big libraries show the first screenful straight away and fill in the rest a moment later, and pages load only when you first open them.
+
 ## 0.34.2 (2026-12-10)
 - Fixed: **Vanity on Android showed only a blank screen** (since 0.33.0). The Mac version added a check of which computer Vanity runs on, and on Android it ran a moment too early, before Vanity was ready, which stopped everything from showing. Each release now also checks that the Android app really starts before it is published.
 

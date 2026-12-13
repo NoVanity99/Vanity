@@ -1,3 +1,4 @@
+import { librarySignature, newlyPlayable } from '@shared/librarySignature'
 import { DEFAULT_PROFILE_STYLE, type ProfileStyle } from '@shared/profileStyle'
 import { chatApi } from '../main/account/chatApi'
 import type { Result, VanityApi } from '@shared/ipc'
@@ -89,6 +90,8 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
   const statusUpdated = emitter<ReturnType<StatusService['get']>>()
   const updateChanged = emitter<ReturnType<MobileUpdater['state']>>()
   const scanProgress = emitter<ScanSummary['progress']>()
+  const gamesChanged = emitter<null>()
+  const gamesInstalled = emitter<Game>()
 
   // ---- installed apps (cached for a moment: scanning and "Add a game" both ask) ----
   let appsCache: { at: number; apps: NativeApp[] } | null = null
@@ -214,6 +217,21 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
     return scanning
   }
 
+  // Back in Vanity after installing or uninstalling a game: the library follows (at most twice a minute).
+  let lastReturnScan = Date.now()
+  const rescanOnReturn = async (): Promise<void> => {
+    if (Date.now() - lastReturnScan < 30_000) return
+    lastReturnScan = Date.now()
+    const beforeGames = store.list()
+    const before = librarySignature(beforeGames)
+    await scan().catch(() => null)
+    const after = store.list()
+    if (librarySignature(after) !== before) gamesChanged.emit(null)
+    // "Ready to play" for a game just installed from the Play Store (not for a whole pile at once).
+    const ready = newlyPlayable(beforeGames, after)
+    if (ready.length <= 3) ready.forEach((g) => gamesInstalled.emit(g))
+  }
+
   // If music was turned on before, the permission is already granted: load it without asking.
   if (localStorage.getItem('vanity-music-on')) void loadMusic()
 
@@ -230,6 +248,7 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return
     void tracker.sync()
+    void rescanOnReturn()
     updater.checkIfStale()
     // Pick up what was played on other devices while Vanity was in the background.
     void progress.syncNow()
@@ -272,9 +291,9 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
     games: {
       list: async () => store.list(),
       get: async (id) => store.get(id),
-      onChanged: () => () => {},
+      onChanged: (cb) => gamesChanged.on(cb),
       install: async () => ({ error: NOT_ON_ANDROID }),
-      onInstalled: () => () => {},
+      onInstalled: (cb) => gamesInstalled.on(cb),
       update: async (id, patch: GamePatch) => {
         const game = store.update(id, patch)
         progress.touch()
@@ -518,7 +537,9 @@ export function createMobileApi(db: Db, appVersion: string): VanityApi {
     },
     scan: {
       start: scan,
-      onProgress: (cb) => scanProgress.on(cb)
+      onProgress: (cb) => scanProgress.on(cb),
+      // Android has no custom folders to ask about.
+      onCandidates: () => () => {}
     },
     settings: {
       onChange: (cb) => settingsChanged.on(cb),

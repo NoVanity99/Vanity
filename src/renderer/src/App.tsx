@@ -1,57 +1,75 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { START_PAGES } from '@shared/interfaceOptions'
 import { applyFont, applyTheme } from './lib/theme'
 import { AmbientBackground } from './components/AmbientBackground'
 import { PanelLeftOpen } from 'lucide-react'
 import { saveSettings, useInterface, useSettings } from './state/settings'
-import { CandidateReview } from './components/CandidateReview'
 import { RequiredUpdate } from './components/RequiredUpdate'
 import { LauncherStatusBar } from './components/LauncherStatusBar'
 import { MusicPlayer } from './components/MusicPlayer'
 import { UpdateBanner, UpdateButton } from './components/UpdateButton'
 import { CommandPalette } from './components/CommandPalette'
-import { SessionRecap } from './components/SessionRecap'
 import { VibeCheck } from './components/VibeCheck'
 import { FriendNotifications } from './components/FriendNotifications'
-import { ChatDock } from './components/ChatDock'
 import { useAccount } from './state/account'
 import { AuthGate, useGate } from './components/auth/AuthGate'
 import { usePulse, usePulseRefresh } from './state/pulse'
-import { CoinsPage, PurchasesPage } from './pages/CoinsPage'
 import { CallLayer } from './components/voice/CallLayer'
 import { Coins } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useFriendsRefresh } from './state/friends'
 import { useGroupsRefresh } from './state/groups'
 import { useCommunitiesRefresh } from './state/communities'
-import { ChannelsPage } from './pages/ChannelsPage'
 import { GamepadLayer } from './gamepad/GamepadLayer'
 import { Sidebar } from './components/Sidebar'
 import { BottomNav } from './components/BottomNav'
 import { AppPicker } from './components/AppPicker'
-import { GameDetailPage } from './pages/GameDetailPage'
 import { CollectionPage, LibraryPage } from './pages/LibraryPage'
-import { SettingsPage } from './pages/SettingsPage'
-import { TrendingPage } from './pages/TrendingPage'
-import { SteamStorePage } from './pages/SteamStorePage'
-import { StatsPage } from './pages/StatsPage'
-import { WrappedPage } from './pages/WrappedPage'
-import { BigPicturePage } from './pages/BigPicturePage'
-import { FriendsPage } from './pages/FriendsPage'
-import { VoicePage } from './pages/VoicePage'
 import { VoiceBar } from './components/voice/VoiceBar'
 import { cn } from './lib/cn'
 import { syncVoiceSettings, wireOverlay, wirePushToTalk } from './state/voice'
-import { FriendProfilePage } from './pages/FriendProfilePage'
-import { AccountPage } from './pages/AccountPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { DownloadsPage } from './pages/DownloadsPage'
-import { InstallDialog } from './components/InstallDialog'
 import { useProgress } from './state/progress'
 import { reloadCollections } from './state/collections'
 import { LibraryProvider, useLibrary } from './state/library'
 import { ToastProvider, useToast } from './state/toasts'
+
+// Pages and pop-ups load when first opened, so Vanity starts faster; once it's idle they load in
+// the background one by one, so opening them later is still instant.
+const CoinsPage = lazy(() => import('./pages/CoinsPage').then((m) => ({ default: m.CoinsPage })))
+const PurchasesPage = lazy(() => import('./pages/CoinsPage').then((m) => ({ default: m.PurchasesPage })))
+const ChannelsPage = lazy(() => import('./pages/ChannelsPage').then((m) => ({ default: m.ChannelsPage })))
+const GameDetailPage = lazy(() => import('./pages/GameDetailPage').then((m) => ({ default: m.GameDetailPage })))
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const TrendingPage = lazy(() => import('./pages/TrendingPage').then((m) => ({ default: m.TrendingPage })))
+const SteamStorePage = lazy(() => import('./pages/SteamStorePage').then((m) => ({ default: m.SteamStorePage })))
+const StatsPage = lazy(() => import('./pages/StatsPage').then((m) => ({ default: m.StatsPage })))
+const WrappedPage = lazy(() => import('./pages/WrappedPage').then((m) => ({ default: m.WrappedPage })))
+const BigPicturePage = lazy(() => import('./pages/BigPicturePage').then((m) => ({ default: m.BigPicturePage })))
+const FriendsPage = lazy(() => import('./pages/FriendsPage').then((m) => ({ default: m.FriendsPage })))
+const VoicePage = lazy(() => import('./pages/VoicePage').then((m) => ({ default: m.VoicePage })))
+const FriendProfilePage = lazy(() => import('./pages/FriendProfilePage').then((m) => ({ default: m.FriendProfilePage })))
+const AccountPage = lazy(() => import('./pages/AccountPage').then((m) => ({ default: m.AccountPage })))
+const ProfilePage = lazy(() => import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const DownloadsPage = lazy(() => import('./pages/DownloadsPage').then((m) => ({ default: m.DownloadsPage })))
+const CandidateReview = lazy(() => import('./components/CandidateReview').then((m) => ({ default: m.CandidateReview })))
+const SessionRecap = lazy(() => import('./components/SessionRecap').then((m) => ({ default: m.SessionRecap })))
+const ChatDock = lazy(() => import('./components/ChatDock').then((m) => ({ default: m.ChatDock })))
+const InstallDialog = lazy(() => import('./components/InstallDialog').then((m) => ({ default: m.InstallDialog })))
+const PAGE_CHUNKS = [() => import('./components/CandidateReview'), () => import('./components/ChatDock'), () => import('./components/InstallDialog'), () => import('./components/SessionRecap'), () => import('./pages/AccountPage'), () => import('./pages/BigPicturePage'), () => import('./pages/ChannelsPage'), () => import('./pages/CoinsPage'), () => import('./pages/DownloadsPage'), () => import('./pages/FriendProfilePage'), () => import('./pages/FriendsPage'), () => import('./pages/GameDetailPage'), () => import('./pages/ProfilePage'), () => import('./pages/SettingsPage'), () => import('./pages/StatsPage'), () => import('./pages/SteamStorePage'), () => import('./pages/TrendingPage'), () => import('./pages/VoicePage'), () => import('./pages/WrappedPage')]
+let pagesPreloaded = false
+function preloadPages(): void {
+  if (pagesPreloaded) return
+  pagesPreloaded = true
+  const idle = (fn: () => void): void => void ((window as { requestIdleCallback?: (f: () => void) => void }).requestIdleCallback ?? ((f: () => void) => setTimeout(f, 200)))(fn)
+  // One at a time, when the app has nothing else to do.
+  const next = (i: number): void => {
+    if (i >= PAGE_CHUNKS.length) return
+    idle(() => void PAGE_CHUNKS[i]().catch(() => {}).finally(() => next(i + 1)))
+  }
+  setTimeout(() => next(0), 1500)
+}
+
 
 /** The time, in the top bar (Settings → Customize). */
 function Clock({ hour12 }: { hour12: boolean }): React.JSX.Element {
@@ -68,6 +86,7 @@ function Clock({ hour12 }: { hour12: boolean }): React.JSX.Element {
 }
 
 function Shell(): React.JSX.Element {
+  useEffect(preloadPages, [])
   const { candidates, clearCandidates, refresh } = useLibrary()
   const location = useLocation()
   const toast = useToast()
@@ -168,6 +187,7 @@ function Shell(): React.JSX.Element {
         </div>
         {/* Moving around inside Channels keeps the page as it is (its own panes do the animating). */}
         <div key={location.pathname.startsWith('/channels') ? '/channels' : location.pathname} className="h-full animate-[page-in_220ms_ease-out]">
+          <Suspense fallback={null}>
           <Routes>
             <Route path="/library" element={<LibraryPage view="all" />} />
             <Route path="/trending" element={<TrendingPage />} />
@@ -194,6 +214,7 @@ function Shell(): React.JSX.Element {
             {/* Vanity opens on the page chosen in Settings → Customize (once the settings are read). */}
             <Route path="*" element={settings ? <Navigate to={startPath} replace /> : null} />
           </Routes>
+          </Suspense>
         </div>
       </main>
       <BottomNav onMenu={() => setMenuOpen(true)} />
@@ -201,18 +222,23 @@ function Shell(): React.JSX.Element {
       <GamepadLayer />
       <UpdateBanner />
       {!gate && <CommandPalette />}
-      <InstallDialog />
-      <SessionRecap />
+      <Suspense fallback={null}>
+        <InstallDialog />
+        <SessionRecap />
+      </Suspense>
       <VibeCheck />
       <FriendNotifications />
       <CallLayer />
-      <ChatDock />
+      <Suspense fallback={null}>
+        <ChatDock />
+      </Suspense>
       {/* The voice bar, when the sidebar isn't showing it: hidden sidebar, or a phone. */}
       <div className={cn('pointer-events-none fixed bottom-3 left-3 z-[44] max-md:bottom-[calc(4rem+env(safe-area-inset-bottom))]', !ui.sidebarCollapsed && 'md:hidden')}>
         <VoiceBar floating />
       </div>
       {/* Games found in your folders are reviewed once someone is signed in: nothing but the sign-in pop-up shows before that. */}
       {!gate && candidates.length > 0 && (
+        <Suspense fallback={null}>
         <CandidateReview
           candidates={candidates}
           onDone={(added) => {
@@ -221,6 +247,7 @@ function Shell(): React.JSX.Element {
             if (added) toast(`Added ${added} game${added > 1 ? 's' : ''} to your library`)
           }}
         />
+        </Suspense>
       )}
     </div>
     </>

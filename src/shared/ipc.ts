@@ -435,6 +435,8 @@ export interface VanityApi {
   scan: {
     start(): Promise<ScanSummary>
     onProgress(callback: (progress: ScanProgress[]) => void): () => void
+    /** Vanity found games in your folders on its own (no Scan pressed): ask about them. */
+    onCandidates(callback: (candidates: GameCandidate[]) => void): () => void
   }
   settings: {
     /** Settings changed without the user doing it here (cloud sync brought them from another device). */
@@ -605,6 +607,7 @@ export const IPC = {
   updateChanged: 'update:changed',
   scanStart: 'scan:start',
   scanProgress: 'scan:progress',
+  scanCandidates: 'scan:candidates',
   settingsGet: 'settings:get',
   settingsUpdate: 'settings:update',
   settingsPickFolder: 'settings:pick-folder'

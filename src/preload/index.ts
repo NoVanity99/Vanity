@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type VanityApi } from '@shared/ipc'
 import type { OverlayState } from '@shared/overlay'
-import type { AccountState, DownloadItem, Game, SteamState, StoreAccounts, Progress, Settings, LauncherStatus, MetadataProgress, ScanProgress, SessionChange, TrendingState, UpdateState, DiscordStatus } from '@shared/types'
+import type { AccountState, DownloadItem, Game, SteamState, StoreAccounts, Progress, Settings, LauncherStatus, MetadataProgress, ScanProgress, GameCandidate, SessionChange, TrendingState, UpdateState, DiscordStatus } from '@shared/types'
 
 const api: VanityApi = {
   platform: 'desktop',
@@ -305,6 +305,11 @@ const api: VanityApi = {
       const listener = (_: Electron.IpcRendererEvent, p: ScanProgress[]): void => callback(p)
       ipcRenderer.on(IPC.scanProgress, listener)
       return () => ipcRenderer.removeListener(IPC.scanProgress, listener)
+    },
+    onCandidates(callback) {
+      const listener = (_: Electron.IpcRendererEvent, c: GameCandidate[]): void => callback(c)
+      ipcRenderer.on(IPC.scanCandidates, listener)
+      return () => ipcRenderer.removeListener(IPC.scanCandidates, listener)
     }
   },
   settings: {

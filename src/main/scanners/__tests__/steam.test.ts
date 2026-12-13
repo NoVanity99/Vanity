@@ -19,6 +19,16 @@ describe('steam scanner', () => {
     expect(parseAppManifest(acf('2', 'Needs Update', 'y', '6'), '/lib')?.name).toBe('Needs Update')
   })
 
+  it('keeps installed games that are waiting for or downloading an update', () => {
+    const updating = (flags: string, depots: boolean) =>
+      `"AppState"\n{\n\t"appid"\t\t"570"\n\t"name"\t\t"Dota 2"\n\t"StateFlags"\t\t"${flags}"\n\t"installdir"\t\t"dota 2 beta"\n${depots ? '\t"InstalledDepots"\n\t{\n\t\t"373301"\n\t\t{\n\t\t\t"manifest"\t\t"123"\n\t\t}\n\t}\n' : ''}}`
+    // 1026 and 6: "update required / running" without the fully-installed flag; the files are there.
+    expect(parseAppManifest(updating('1026', true), 'D:\\Steam')?.name).toBe('Dota 2')
+    expect(parseAppManifest(updating('6', true), 'D:\\Steam')?.name).toBe('Dota 2')
+    // A first download that hasn't finished: no installed depots yet.
+    expect(parseAppManifest(updating('1026', false), 'D:\\Steam')).toBeNull()
+  })
+
   it('finds games across all library folders', async () => {
     const second = makeTree({ 'steamapps/appmanifest_1245620.acf': acf('1245620', 'ELDEN RING', 'ELDEN RING') })
     const root = makeTree({

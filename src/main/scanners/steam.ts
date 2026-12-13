@@ -71,7 +71,13 @@ export function parseAppManifest(acfText: string, libraryPath: string): Detected
   const flags = vdfGet(state, 'StateFlags')
   if (typeof appId !== 'string' || typeof name !== 'string' || typeof installDir !== 'string') return null
   if (NON_GAME_APP_IDS.has(appId) || NON_GAME_NAME.test(name)) return null
-  if (typeof flags === 'string' && /^\d+$/.test(flags) && !(Number(flags) & STATE_FULLY_INSTALLED)) return null
+  // Installed: Steam says "fully installed", or the game has installed files (InstalledDepots) and
+  // Steam is only updating it. Steam clears the "fully installed" flag while an update is waiting
+  // or downloading, and those games are still on the PC and playable. A game whose very first
+  // download hasn't finished has no installed depots yet, and is left out until it's done.
+  const installedDepots = vdfGet(state, 'InstalledDepots')
+  const hasFiles = !!installedDepots && typeof installedDepots === 'object' && Object.keys(installedDepots).length > 0
+  if (typeof flags === 'string' && /^\d+$/.test(flags) && !(Number(flags) & STATE_FULLY_INSTALLED) && !hasFiles) return null
   return {
     source: 'steam',
     externalId: appId,

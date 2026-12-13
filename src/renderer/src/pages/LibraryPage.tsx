@@ -8,6 +8,8 @@ import { isAndroid, menuGesture, useIsPhone } from '@/lib/platform'
 import { PLAY_STATUS_LABELS, PLAY_STATUSES, SOURCE_LABELS, type Game, type GameSource, type PlayStatus } from '@shared/types'
 import { Button } from '@/components/Dialog'
 import { GameCard } from '@/components/GameCard'
+import { useProgressive } from '@/lib/useProgressive'
+import { newGameIds } from '@/lib/newGames'
 import { GameRow, ROW_GRID } from '@/components/GameRow'
 import { NameDialog } from '@/components/CollectionsDialog'
 import { deleteCollection, renameCollection, useCollections } from '@/state/collections'
@@ -154,7 +156,8 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
     return library
   }, [games, library, view, collection])
 
-  const notInstalledCount = useMemo(() => base.filter((g) => !g.installed).length, [base])
+  // "Not installed" also counts games that were uninstalled or moved outside Vanity ("Not found").
+  const notInstalledCount = useMemo(() => base.filter((g) => !g.installed || g.missing).length, [base])
   // The filter only matters when there is something that isn't installed.
   const installedFilter = notInstalledCount > 0 ? prefs.installed : 'all'
 
@@ -172,7 +175,7 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
     const sort = view === 'recent' ? 'recent' : prefs.sort
     return base
       .filter((g) => prefs.showHidden || !g.hidden)
-      .filter((g) => installedFilter === 'all' || (installedFilter === 'installed') === g.installed)
+      .filter((g) => installedFilter === 'all' || (installedFilter === 'installed') === (g.installed && !g.missing))
       .filter((g) => source === 'all' || g.source === source)
       .filter((g) => genre === 'all' || g.genres.includes(genre))
       .filter((g) => status === 'all' || (status === 'none' ? g.playStatus === null : g.playStatus === status))
@@ -180,6 +183,10 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
       .sort(SORTERS[sort] ?? SORTERS.name)
   }, [base, query, prefs.showHidden, prefs.sort, source, genre, status, view, installedFilter])
 
+  // Hundreds of games: the first screenful draws at once, the rest over the next few frames.
+  const drawn = useProgressive(shown.length)
+  // Games installed in the last few days that haven't been played yet get a "New" tag.
+  const newIds = useMemo(() => newGameIds(base), [base])
   const filtered = query.trim() !== '' || source !== 'all' || genre !== 'all' || status !== 'all' || installedFilter !== 'all'
   const cardWidth = Math.min(CARD_MAX, Math.max(CARD_MIN, prefs.cardWidth || DEFAULT_PREFS.cardWidth))
   const gridStyle = { gridTemplateColumns: `repeat(auto-fill, minmax(${cardWidth}px, 1fr))` }
@@ -452,7 +459,7 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
                   <span />
                 </div>
                 <div className="mt-1 space-y-0.5">
-                  {shown.map((g, i) => (
+                  {shown.slice(0, drawn).map((g, i) => (
                     <GameRow
                       key={g.id}
                       game={g}
@@ -469,7 +476,7 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
               </div>
             ) : (
               <div className="game-grid grid gap-x-6 gap-y-8" style={gridStyle}>
-                {shown.map((g, i) => (
+                {shown.slice(0, drawn).map((g, i) => (
                   <GameCard
                     key={g.id}
                     game={g}
@@ -480,6 +487,7 @@ export function LibraryPage({ view, collection }: { view: View; collection?: { i
                     onPlay={playGame}
                     onInstall={installGame}
                     onMenu={openMenu}
+                    isNew={newIds.has(g.id)}
                   />
                 ))}
               </div>

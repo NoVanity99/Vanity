@@ -21,9 +21,11 @@ interface Props {
   /** For a game that is owned but not installed. */
   onInstall?: (game: Game) => void
   onMenu: (e: React.MouseEvent, game: Game) => void
+  /** Installed in the last few days and not played yet. */
+  isNew?: boolean
 }
 
-export const GameCard = memo(function GameCard({ game, index, session, players, onOpen, onPlay, onInstall, onMenu }: Props): React.JSX.Element {
+export const GameCard = memo(function GameCard({ game, index, session, players, onOpen, onPlay, onInstall, onMenu, isNew }: Props): React.JSX.Element {
   const dimmed = (game.missing || game.hidden || !game.installed) && !session
   const tilt = useTilt<HTMLDivElement>()
 
@@ -66,7 +68,14 @@ export const GameCard = memo(function GameCard({ game, index, session, players, 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 to-transparent opacity-0 transition duration-300 group-hover:opacity-100" />
 
         <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between p-2">
-          <SourceBadge source={game.source} className="bg-black/55 opacity-0 backdrop-blur transition duration-300 group-hover:opacity-100" />
+          <span className="relative">
+            <SourceBadge source={game.source} className="bg-black/55 opacity-0 backdrop-blur transition duration-300 group-hover:opacity-100" />
+            {isNew && (
+              <span data-new-badge className="absolute left-0 top-0 rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white shadow-lg shadow-black/40 transition duration-300 group-hover:opacity-0">
+                New
+              </span>
+            )}
+          </span>
           <span className="flex flex-col items-end gap-1.5">
             {session === 'running' && <StopBubble gameId={game.id} name={game.name} />}
             {game.favorite && <Star data-status-badge className="size-4 fill-amber-400 text-amber-400 drop-shadow" />}

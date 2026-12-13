@@ -115,6 +115,8 @@ export function LibraryProvider({ children }: { children: ReactNode }): React.JS
   }, [toast])
 
   useEffect(() => window.vanity.scan.onProgress(setProgress), [])
+  // Games Vanity found in your folders by itself: offered the same way as after pressing Scan.
+  useEffect(() => window.vanity.scan.onCandidates((found) => setCandidates((now) => [...now, ...found.filter((f) => !now.some((c) => c.externalId === f.externalId))])), [])
 
   const start = useCallback(async () => {
     setRunning(true)

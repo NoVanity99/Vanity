@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process'
 import { dirname } from 'node:path'
 import { BrowserWindow, dialog, ipcMain, Notification, shell, type IpcMainInvokeEvent } from 'electron'
 import { IPC, type Result } from '@shared/ipc'
-import type { NowListening, ArtworkKind, DetectedGame, GameCandidate, GamePatch, MatchCandidate, ScanSummary, Settings, StoreLauncher } from '@shared/types'
+import type { NowListening, ArtworkKind, DetectedGame, GameCandidate, GamePatch, MatchCandidate, Settings, StoreLauncher } from '@shared/types'
 import type { TrendingService } from '../trending/service'
 import type { StatusService } from '../status/service'
 import type { MusicLibrary } from '../music/library'
@@ -38,7 +38,7 @@ import type { MediaCache } from '../metadata/mediaCache'
 import type { MetadataService } from '../metadata/service'
 import { launchGame, LaunchError } from '../launcher/launch'
 import type { SessionTracker } from '../launcher/tracker'
-import { runScan } from '../library/scan'
+import type { AutoScanner } from '../library/autoScan'
 import type { LibraryStore } from '../library/store'
 import type { CollectionsStore } from '../library/collections'
 import { exeExternalId } from '../scanners/custom'
@@ -94,6 +94,8 @@ const validKind = (kind: ArtworkKind): ArtworkKind => {
 
 export interface IpcDeps {
   store: LibraryStore
+  /** Every scan goes through this, so a manual one and a background one never run at once. */
+  library: AutoScanner
   collections: CollectionsStore
   tracker: SessionTracker
   metadata: MetadataService
@@ -125,9 +127,7 @@ export interface IpcDeps {
   pushToTalk: PushToTalkHotkey
 }
 
-export function registerIpc({ store, collections, gameWindows, tracker, metadata, media, trending, status, music, live, details, update, discord, db, stats, account, sync, steam, owned, installers, installWatcher, downloads, stores, legendary, downloadLog, onSettingsChanged, pushToTalk }: IpcDeps): void {
-  let scanInFlight: Promise<ScanSummary> | null = null
-
+export function registerIpc({ library, store, collections, gameWindows, tracker, metadata, media, trending, status, music, live, details, update, discord, db, stats, account, sync, steam, owned, installers, installWatcher, downloads, stores, legendary, downloadLog, onSettingsChanged, pushToTalk }: IpcDeps): void {
   const windowOf = (e: IpcMainInvokeEvent): BrowserWindow | undefined =>
     BrowserWindow.fromWebContents(e.sender) ?? undefined
 
@@ -238,25 +238,10 @@ export function registerIpc({ store, collections, gameWindows, tracker, metadata
   })
 
   ipcMain.handle(IPC.scanStart, (e) => {
-    // A second click while scanning joins the running scan instead of starting another.
-    scanInFlight ??= runScan({
-      settings: getSettings(),
-      store,
-      onProgress: (p) => {
-        if (!e.sender.isDestroyed()) e.sender.send(IPC.scanProgress, p)
-      }
+    // A second click while scanning (or a background scan) is joined instead of starting another.
+    return library.scan((p) => {
+      if (!e.sender.isDestroyed()) e.sender.send(IPC.scanProgress, p)
     })
-      .then((summary) => {
-        // An owned game the scan found is installed now; one it lost is "not installed" again.
-        owned.reapply()
-        // Fetch artwork and details for anything new.
-        metadata.enqueuePending()
-        return summary
-      })
-      .finally(() => {
-        scanInFlight = null
-      })
-    return scanInFlight
   })
 
   ipcMain.handle(IPC.gamesConfirmCandidates, async (_e, accepted: GameCandidate[], rejected: GameCandidate[]) => {

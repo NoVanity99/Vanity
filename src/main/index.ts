@@ -51,6 +51,7 @@ import { appendFile, mkdir, stat, rename } from 'node:fs/promises'
 import { homedir } from 'node:os' 
 import { createKv } from './db/kv'
 import { runScan } from './library/scan'
+import { AutoScanner } from './library/autoScan'
 import { scanners } from './scanners'
 import { tracked } from './sync/track'
 import { createSessionVault, nodeAuthHttp } from './account/desktop'
@@ -82,6 +83,7 @@ let pushToTalk: PushToTalkHotkey | null = null
 let overlay: GameOverlay | null = null
 /** Vanity's own window (game windows for web games are separate). */
 let mainWindow: BrowserWindow | null = null
+let autoScan: AutoScanner | null = null
 
 function getMainWindow(): BrowserWindow | null {
   return mainWindow && !mainWindow.isDestroyed() ? mainWindow : null
@@ -242,6 +244,8 @@ function createWindow(): void {
 
   mainWindow = win
   syncTray()
+  // Back from installing or uninstalling something elsewhere: look again (at most once a minute).
+  win.on('focus', () => autoScan?.poke())
   win.on('close', (event) => {
     // Mac: closing a window never quits; the app stays in the Dock (⌘Q quits) and a click on the
     // Dock icon brings the window back.
@@ -467,6 +471,22 @@ app.whenReady().then(() => {
   sync.start()
   // Games you own on a linked account show in the library even when they aren't installed.
   const owned = new OwnedGames(store, createKv(db), () => broadcast(IPC.gamesChanged, null))
+  // Games installed or uninstalled outside Vanity show up (or go) on their own, within seconds.
+  autoScan = new AutoScanner({
+    store,
+    settings: getSettings,
+    afterScan: () => {
+      // An owned game the scan found is installed now; one it lost is "not installed" again.
+      owned.reapply()
+      // Fetch artwork and details for anything new.
+      metadata?.enqueuePending()
+    },
+    onChanged: () => broadcast(IPC.gamesChanged, null),
+    onCandidates: (candidates) => broadcast(IPC.scanCandidates, candidates),
+    onInstalled: (game) => broadcast(IPC.gamesInstalled, game),
+    busy: () => Object.keys(tracker?.states() ?? {}).length > 0
+  })
+  autoScan.start()
   // One installer per store. A SteamCMD-based one can be added ahead of SteamClientInstaller later.
   const installers = new Installers([new SteamClientInstaller((url) => shell.openExternal(url))])
   const installWatcher = new InstallWatcher({
@@ -592,7 +612,7 @@ app.whenReady().then(() => {
   })
   update.start()
 
-  registerIpc({ pushToTalk, store, collections: tracked(createCollectionsStore(db), ['list'], () => sync?.collectionsChanged()), sync, steam, owned, installers, installWatcher, downloads, stores, legendary, downloadLog, gameWindows, tracker, metadata, media, trending, status, music, live, details, update, discord, db, account, stats: () => playStats(db!), onSettingsChanged: () => {
+  registerIpc({ library: autoScan, pushToTalk, store, collections: tracked(createCollectionsStore(db), ['list'], () => sync?.collectionsChanged()), sync, steam, owned, installers, installWatcher, downloads, stores, legendary, downloadLog, gameWindows, tracker, metadata, media, trending, status, music, live, details, update, discord, db, account, stats: () => playStats(db!), onSettingsChanged: () => {
       applyChrome()
       syncTray()
       overlay?.refresh()
@@ -658,6 +678,7 @@ app.on('before-quit', (event) => {
 })
 
 app.on('will-quit', () => {
+  autoScan?.stop()
   globalShortcut.unregisterAll()
   tray?.destroy()
   tray = null
